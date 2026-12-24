@@ -183,26 +183,28 @@ function QuickTabBody({
     offeredAgentIds,
     choicePending
   )
-  // An explicit pick stays valid where it opens as a chat without its CLI.
+  const [quickAgentPick, setQuickAgentPick] = useState<
+    Omit<NonNullable<ComposerModalData['recovery']>, 'note'>
+  >(modalData.recovery ?? { agent: null })
+  // A refresh can omit the chosen CLI. Let selectionFor gate Create until it returns.
+  const pickedHere =
+    quickAgentPick.agent === quickAgentOverride &&
+    quickAgentPick.contextKey === observation.contextKey
   const { quickAgent, quickAgentOverride: override } = resolveQuickWorkspaceAgentSelection({
     quickAgentOverride,
     preferredQuickAgent,
     detectedAgentIds: cardProps.detectedAgentIds,
     offeredAgentIds,
-    selectedChoiceUnresolved: Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
+    keepEnabledOverride:
+      pickedHere || Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
     disabledTuiAgents: hostDisabled
   })
   if (override !== quickAgentOverride) {
-    // Repair invalid picks before children render an unavailable option.
     setQuickAgentOverride(override)
   }
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
-  // Why keyed by agent: a pick repaired to another agent must not carry the old one's surface.
-  const [quickAgentPick, setQuickAgentPick] = useState<
-    Omit<NonNullable<ComposerModalData['recovery']>, 'note'>
-  >(modalData.recovery ?? { agent: null })
   const pickerDraft =
     quickAgentPick.agent === quickAgent && quickAgentPick.contextKey === observation.contextKey
       ? quickAgentPick.draft
