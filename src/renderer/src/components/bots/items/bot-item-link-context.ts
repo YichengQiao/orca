@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import type { Bot } from '../../../../../shared/bot-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -15,7 +16,7 @@ import { isCurrentTabWindowWorkspace } from '@/lib/workspace/ownership/window-ow
 import { isHttpLinkBackgroundOpen } from '@/lib/browser/navigation/http-link-browser-placement'
 import { showBrowserOpenFailure } from '@/lib/browser/workspace/workspace-browser-open-failure-toast'
 import { useBotGroupFileContexts } from '../groups/BotGroupTranscriptOwner'
-import { createBotItemOwnerRoute } from './bot-item-file-open'
+import { botItemFileSourceTabId, createBotItemOwnerRoute } from './bot-item-file-open'
 
 const noFolders: never[] = []
 
@@ -36,27 +37,29 @@ export function resolveBotItemWebLinkSource(
   return { worktreeId, sourceTabId: selectFocusedTab(state, worktreeId)?.id }
 }
 
-export function useBotItemWebLinkSource(hostId: ExecutionHostId) {
-  return useCallback((state: AppState) => resolveBotItemWebLinkSource(state, hostId), [hostId])
-}
-
-/** The item view has no tab of its own, so opens place beside the focused tab of the workspace
- *  they land in: the group room's home in its panel, else the bot's. */
 export function useBotItemViewFileContext(bot: Bot) {
   const home = (useBotItemRoom(bot) ?? bot).folderWorkspaceId
-  const sourceTabId = useAppStore(
-    (state) => selectFocusedTab(state, folderWorkspaceKey(home))?.id ?? ''
+  const worktreeId = folderWorkspaceKey(home)
+  const sourceTabId = useAppStoreFields(
+    ['layoutByWorktree', 'groupsByWorktree', 'unifiedTabsByWorktree'],
+    (state) => botItemFileSourceTabId(state, worktreeId) ?? ''
   )
   const context = useBotItemFileContext(bot, sourceTabId)
-  const resolveWebLinkSource = useBotItemWebLinkSource(bot.hostId)
-  return useMemo(
-    () =>
-      context && {
-        ...context,
-        fileLinkContext: { ...context.fileLinkContext, resolveWebLinkSource }
-      },
-    [context, resolveWebLinkSource]
-  )
+  return useMemo(() => {
+    if (!context) {
+      return context
+    }
+    // Web links still follow focus, including when they fall back to the item's own workspace.
+    const resolveWebLinkSource = (state: AppState) =>
+      resolveBotItemWebLinkSource(state, bot.hostId) ?? {
+        ...context.fileLinkContext,
+        sourceTabId: selectFocusedTab(state, worktreeId)?.id
+      }
+    return {
+      ...context,
+      fileLinkContext: { ...context.fileLinkContext, resolveWebLinkSource }
+    }
+  }, [context, bot.hostId, worktreeId])
 }
 
 /** A group's panel: its members' items open beside the room, as the room's chat links do. */

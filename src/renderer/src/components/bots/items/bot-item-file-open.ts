@@ -4,7 +4,10 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { selectFocusedTab } from '@/lib/focused-chat-workers'
+import {
+  liveLinkOpenGroupIds,
+  type LinkPlacementState
+} from '@/lib/links/placement/link-open-intent'
 import { showFileLinkOpenFailureToast } from '@/lib/files/open/file-link-open-failure-toast'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
 import { botTarget } from '@/lib/bot-hosts'
@@ -51,6 +54,21 @@ export type BotItemFileContext = {
   /** The bot's own folder. */
   runtimeContext: RuntimeFileOperationArgs & ConfinedFolder
   ownerBot?: RoutableBotHome
+}
+
+// Items have no source tab. Anchor file opens to the first live pane in layout order,
+// even when a later split was inserted to the left of the original group.
+export function botItemFileSourceTabId(
+  state: LinkPlacementState,
+  worktreeId: string
+): string | undefined {
+  const [first] = liveLinkOpenGroupIds(state, worktreeId)
+  const tabId = state.groupsByWorktree[worktreeId]?.find((group) => group.id === first)?.activeTabId
+  return tabId
+    ? state.unifiedTabsByWorktree[worktreeId]?.find(
+        (tab) => tab.id === tabId && tab.groupId === first
+      )?.id
+    : undefined
 }
 
 function refuse(path: string): void {
@@ -149,7 +167,7 @@ function botItemFileDeps(
     omitOpenInNewTab: true,
     confineTo,
     sourceTabId:
-      selectFocusedTab(useAppStore.getState(), worktreeId)?.id ??
+      botItemFileSourceTabId(useAppStore.getState(), worktreeId) ??
       context.fileLinkContext.sourceTabId,
     onContainmentRefused: (reason) =>
       reason === 'is-directory' ? refuseFolder(path) : refuse(path),
@@ -245,7 +263,7 @@ export function openRoutedBotItemFile(
     worktreeId,
     worktreePath,
     runtimeEnvironmentId: runtimeTargetEnvironmentId(runtimeTarget),
-    sourceTabId: selectFocusedTab(useAppStore.getState(), worktreeId)?.id
+    sourceTabId: botItemFileSourceTabId(useAppStore.getState(), worktreeId)
   }
   // Literal hrefs resolve without a position, so the sender's line and column are passed as is.
   const line = target.line ?? null
