@@ -220,6 +220,27 @@ describe('pending-wrap cursor after replay (STA-16354)', () => {
     expect(cellAt(restored, 2, 0).getChars()).toBe('')
   })
 
+  it('closes a stale OSC 8 link before restoring the live and saved cursors without a frame', async () => {
+    const model = new HeadlessEmulator({ cols: 32, rows: 7 })
+    const pane = new HeadlessEmulator({ cols: 24, rows: 7 })
+    try {
+      const start = '\x1b[?1049h\x1b]8;;https://example.test/builds/42\x1b\\Build #42'
+      await pane.write(start)
+      await model.write(`${start}\x1b]8;;\x1b\\\x1b[3;1H\x1b7\x1b[5;1H\x1b[31m`)
+      const snap = model.getSnapshot()
+      await pane.write(
+        snap.scrollbackAnsi + snap.rehydrateSequences + (snap.frameRestoreAnsi ?? '')
+      )
+      await pane.write('2 tests failed\x1b8Running tests')
+      expect(pane.getSnapshot().oscLinks).toEqual([
+        { row: 0, startCol: 0, endCol: 9, uri: 'https://example.test/builds/42' }
+      ])
+    } finally {
+      pane.dispose()
+      model.dispose()
+    }
+  })
+
   it('restores the saved underline without bringing back a closed link', async () => {
     const link = '\x1b]8;;https://example.test/\x1b\\'
     const restored = await replayWithSavedCursor(
