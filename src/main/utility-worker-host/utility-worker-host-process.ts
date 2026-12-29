@@ -22,6 +22,7 @@ import {
 export type Host = {
   child: UtilityProcess
   ready: boolean
+  readerInitFailure?: Error
   queued: { request: Extract<UtilityWorkerHostRequest, { type: 'spawn' }>; port: MessagePortMain }[]
   workers: Map<number, HostedWorker>
   readyTimer: ReturnType<typeof setTimeout>

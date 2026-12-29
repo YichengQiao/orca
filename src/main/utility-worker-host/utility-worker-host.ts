@@ -151,8 +151,22 @@ export class UtilityWorkerHost {
   }
 
   private liveHost(): Host {
-    if (this.host && !this.host.retired) {
-      return this.host
+    const current = this.host
+    if (current && !current.retired) {
+      const failure = current.readerInitFailure
+      if (!failure) {
+        return current
+      }
+      // A failed reader host can stay ready forever under retries. Never interrupt a sibling read.
+      const workers = [...current.workers.values()]
+      if (workers.some((worker) => !worker.terminating)) {
+        return current
+      }
+      // Retirement ignores the child's exit, so give already stopping readers the usual drain deadline.
+      for (const worker of workers) {
+        worker.failAfterDrain(failure, 1)
+      }
+      this.retireAndStop(current)
     }
     const child = spawnUtilityWorkerHostProcess(this.serviceName, this.entryPath())
     const host: Host = {
@@ -225,6 +239,12 @@ export class UtilityWorkerHost {
   ): void {
     host.workers.delete(worker.id)
     if (error?.code && RESOURCE_START_FAILURES.has(error.code)) {
+      if (
+        error.code === 'ERR_WORKER_INIT_FAILED' &&
+        worker.spawn.name === 'orca-journal-sql-reader'
+      ) {
+        host.readerInitFailure = error
+      }
       this.workerOutOfMemory(host, worker, error.code)
       worker.fail(error, 1)
     } else {
