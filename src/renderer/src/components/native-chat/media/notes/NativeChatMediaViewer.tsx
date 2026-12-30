@@ -362,7 +362,12 @@ function ViewerBody({
           aria-label={placing ? notePlacement.label(t) : (placementReason ?? title)}
           onKeyDown={(event) => {
             if (
-              handleNativeChatMediaViewportKey(event, { panZoom, annotating: placing, onPlace })
+              handleNativeChatMediaViewportKey(event, { panZoom, annotating: placing, onPlace }) ||
+              (isVideo &&
+                !step &&
+                event.target === event.currentTarget &&
+                (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+                video.seekByKey(event))
             ) {
               event.preventDefault()
               event.stopPropagation()
@@ -399,7 +404,15 @@ function ViewerBody({
           view={view}
           viewport={panZoom.viewport}
           video={isVideo ? video : null}
-          onClosed={focusNote}
+          onClosed={(id, viaEnter) => {
+            if (isVideo && viaEnter) {
+              // Space on a focused note number opens it again instead of resuming playback.
+              setAnnotating(false)
+              focusMedia()
+            } else {
+              focusNote(id)
+            }
+          }}
         />
         <NativeChatMediaViewerDock
           downloadName={imageDownloadName(title, source)}

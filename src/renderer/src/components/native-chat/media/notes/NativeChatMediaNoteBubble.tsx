@@ -18,8 +18,8 @@ type BubbleProps = {
   /** Where the picture is, and the window's size: the box moves with them. */
   view: { scale: number; offset: { x: number; y: number } } | null
   viewport: { width: number; height: number } | null
-  /** Focus goes to the saved note's number, or to the media once the note is gone. */
-  onClosed: (id?: string) => void
+  /** Enter can return focus to video playback. Other saves focus the note number. */
+  onClosed: (id?: string, viaEnter?: boolean) => void
 }
 
 /** The open note, but never over a playing video or in a captured frame. */
@@ -65,9 +65,9 @@ function NoteBubble({
     }
   }, [])
   const canSave = editor.draftText.trim() !== ''
-  const save = (): void => {
+  const save = (viaEnter: boolean): void => {
     if (canSave && editor.commit()) {
-      onClosed(note.id)
+      onClosed(note.id, viaEnter)
     }
   }
   // Undo brings the note back, with its words as they were typed.
@@ -113,7 +113,7 @@ function NoteBubble({
             !event.ctrlKey
           ) {
             event.preventDefault()
-            save()
+            save(true)
           }
         }}
         // As wide as its text, so the buttons sit beside one short line. A cut half line shows there
@@ -147,7 +147,7 @@ function NoteBubble({
         aria-disabled={editor.locked || undefined}
         aria-label={t('components.native-chat.notes.saveNote', 'Save note')}
         title={`${t('components.native-chat.notes.save', 'Save')} (↵)`}
-        onClick={save}
+        onClick={() => save(false)}
       >
         <Check className="size-3.5" />
       </Button>

@@ -17,6 +17,7 @@ import {
   useNativeChatVideoFrames,
   type NativeChatVideoCaptureResult
 } from './use-native-chat-video-frames'
+import { nativeChatVideoKeyTarget } from './native-chat-video-seek'
 import { useNativeChatVideoPlayer } from './use-native-chat-video-player'
 
 /** A video in the notes viewer: its playback, the clean frames its notes are drawn on, and the
@@ -157,6 +158,32 @@ export function useNativeChatVideoNotes({
         : null,
     /** Space's Play/Pause, refused like the button while a frame is captured or notes are added. */
     togglePlay: loaded ? (): void => void (canMove() && player.togglePlay()) : null,
+    seekByKey: (event: React.KeyboardEvent): boolean => {
+      if (
+        !loaded ||
+        !player.seeksWhole ||
+        !player.hasLength ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey
+      ) {
+        return false
+      }
+      const to = nativeChatVideoKeyTarget({
+        key: event.key,
+        shift: event.shiftKey,
+        videoTime: player.videoRef.current?.currentTime,
+        shownTime: player.time,
+        duration: player.duration
+      })
+      if (to === null) {
+        return false
+      }
+      if (canMove()) {
+        player.seek(to)
+      }
+      return true
+    },
     capturing: frames.capturing,
     /** What the picture needs to show the video and its marks. */
     picture: {

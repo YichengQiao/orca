@@ -4,11 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { formatNativeChatNoteTime } from '../native-chat-media-notes'
 import { nativeChatSameVideoFrame } from './native-chat-video-frames'
-import {
-  nativeChatVideoDragTarget,
-  nativeChatVideoKeyTarget,
-  nativeChatVideoTickLeft
-} from './native-chat-video-seek'
+import { nativeChatVideoDragTarget, nativeChatVideoTickLeft } from './native-chat-video-seek'
 import type { useNativeChatVideoNotes } from './use-native-chat-video-notes'
 
 /** Play/Pause, the time, a position slider with a tick at each noted frame, and speed. `canMove`
@@ -17,7 +13,10 @@ import type { useNativeChatVideoNotes } from './use-native-chat-video-notes'
 export function NativeChatVideoTransport({
   video
 }: {
-  video: Pick<ReturnType<typeof useNativeChatVideoNotes>, 'player' | 'noteTimes' | 'canMove'>
+  video: Pick<
+    ReturnType<typeof useNativeChatVideoNotes>,
+    'player' | 'noteTimes' | 'canMove' | 'seekByKey'
+  >
 }): React.JSX.Element {
   const t = useTranslate()
   const slider = useRef<HTMLInputElement | null>(null)
@@ -38,12 +37,12 @@ export function NativeChatVideoTransport({
       })
     : shownTime
   /** A drag lands on a noted frame near it; a key moves exactly as far as it says. */
-  const seekTo = (to: number, snap: boolean): void => {
+  const dragTo = (to: number): void => {
     if (!canMove()) {
       return
     }
     const track = slider.current?.getBoundingClientRect().width ?? 0
-    player.seek(snap ? nativeChatVideoDragTarget(to, noteTimes, duration, track) : to)
+    player.seek(nativeChatVideoDragTarget(to, noteTimes, duration, track))
   }
   return (
     <div className="pointer-events-auto flex w-[min(32rem,100%)] items-center gap-1.5 rounded-xl border border-media-surface-border bg-media-surface px-1.5 py-1 text-media-paper-foreground shadow-floating backdrop-blur-md">
@@ -78,7 +77,7 @@ export function NativeChatVideoTransport({
           step={0.001}
           value={Math.min(time, duration || 0)}
           disabled={!hasLength || !seeksWhole}
-          onChange={(event) => seekTo(Number(event.currentTarget.value), true)}
+          onChange={(event) => dragTo(Number(event.currentTarget.value))}
           onKeyDown={(event) => {
             if (event.key === ' ') {
               // Handled here: the viewer's own Space sees it handled and doesn't toggle again.
@@ -88,17 +87,9 @@ export function NativeChatVideoTransport({
               }
               return
             }
-            const to = nativeChatVideoKeyTarget({
-              key: event.key,
-              shift: event.shiftKey,
-              videoTime: player.videoRef.current?.currentTime,
-              shownTime: time,
-              duration
-            })
-            if (to !== null && !event.altKey && !event.metaKey && !event.ctrlKey) {
+            if (video.seekByKey(event)) {
               // The native step (a millisecond) moves too little to see.
               event.preventDefault()
-              seekTo(to, false)
             }
           }}
           className="h-4 min-w-0 flex-1 accent-media-note"
